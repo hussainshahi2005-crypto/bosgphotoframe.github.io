@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bornomala Scout Camp Photo Frame</title>
+<style>
+  body { font-family: Arial, sans-serif; background: #f2f7ee; text-align: center; margin: 0; padding: 16px; color: #1d3b1a; }
+  h1 { font-size: 20px; }
+  canvas { width: 100%; max-width: 420px; border-radius: 50%; background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.25); touch-action: none; }
+  .btn { display: inline-block; margin: 8px 4px; padding: 12px 18px; border: 0; border-radius: 8px; background: #2e7d32; color: #fff; font-size: 16px; cursor: pointer; }
+  .btn.alt { background: #8d6e1f; }
+  input[type=file] { display: none; }
+  p.hint { font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>Bornomala Open Scout Group<br>Annual Camp and Scout Training Workshop</h1>
+<canvas id="c" width="900" height="900"></canvas>
+<p class="hint">Drag the photo to move it. Use the slider to zoom.</p>
+<input type="range" id="zoom" min="0.5" max="3" step="0.01" value="1" style="width:80%;max-width:360px"><br>
+<label class="btn">Choose or take photo<input type="file" id="file" accept="image/*"></label>
+<button class="btn alt" id="save">Download</button>
+
+<script>
+const c = document.getElementById('c');
+const ctx = c.getContext('2d');
+const S = 900, R = S / 2;
+const TEXT_TOP = 'BORNOMALA OPEN SCOUT GROUP';
+const TEXT_BOTTOM = 'ANNUAL CAMP AND SCOUT TRAINING WORKSHOP';
+let img = null, scale = 1, ox = 0, oy = 0;
+
+function arcText(text, radius, centerAngle, flip) {
+  ctx.save();
+  ctx.translate(R, R);
+  ctx.font = 'bold 46px Arial';
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  const spacing = 0.062;
+  const total = (text.length - 1) * spacing;
+  for (let i = 0; i < text.length; i++) {
+    const a = centerAngle + (flip ? 1 : -1) * (total / 2 - i * spacing) * (flip ? -1 : 1);
+    ctx.save();
+    ctx.rotate(a);
+    ctx.translate(0, flip ? radius : -radius);
+    if (flip) ctx.rotate(Math.PI);
+    ctx.fillText(text[i], 0, 0);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, S, S);
+  ctx.fillStyle = '#e8efe2';
+  ctx.fillRect(0, 0, S, S);
+  // photo inside inner circle
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(R, R, 310, 0, Math.PI * 2);
+  ctx.clip();
+  if (img) {
+    const base = Math.max(620 / img.width, 620 / img.height);
+    const w = img.width * base * scale, h = img.height * base * scale;
+    ctx.drawImage(img, R - w / 2 + ox, R - h / 2 + oy, w, h);
+  } else {
+    ctx.fillStyle = '#cfd8c8';
+    ctx.fillRect(0, 0, S, S);
+    ctx.fillStyle = '#5b6b55';
+    ctx.font = '36px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('Add your photo', R, R);
+  }
+  ctx.restore();
+  // ring
+  ctx.beginPath();
+  ctx.arc(R, R, 380, 0, Math.PI * 2);
+  ctx.arc(R, R, 310, 0, Math.PI * 2, true);
+  ctx.fillStyle = '#2e7d32';
+  ctx.fill('evenodd');
+  // outer border and inner border
+  ctx.lineWidth = 10; ctx.strokeStyle = '#c9a227';
+  ctx.beginPath(); ctx.arc(R, R, 380, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(R, R, 310, 0, Math.PI * 2); ctx.stroke();
+  // curved text
+  arcText(TEXT_TOP, 336, 0, false);
+  arcText(TEXT_BOTTOM, 336, 0, true);
+  // small stars at the sides
+  ctx.fillStyle = '#c9a227';
+  ctx.font = '40px Arial'; ctx.textAlign = 'center';
+  ctx.fillText('\u2605', R - 345, R + 14);
+  ctx.fillText('\u2605', R + 345, R + 14);
+}
+
+document.getElementById('file').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const im = new Image();
+  im.onload = () => { img = im; scale = 1; ox = oy = 0; document.getElementById('zoom').value = 1; draw(); };
+  im.src = URL.createObjectURL(f);
+});
+
+document.getElementById('zoom').addEventListener('input', e => { scale = parseFloat(e.target.value); draw(); });
+
+let dragging = false, lx = 0, ly = 0;
+function pos(e) {
+  const r = c.getBoundingClientRect();
+  const t = e.touches ? e.touches[0] : e;
+  return [(t.clientX - r.left) * S / r.width, (t.clientY - r.top) * S / r.height];
+}
+function down(e) { dragging = true; [lx, ly] = pos(e); }
+function move(e) { if (!dragging) return; e.preventDefault(); const [x, y] = pos(e); ox += x - lx; oy += y - ly; lx = x; ly = y; draw(); }
+function up() { dragging = false; }
+c.addEventListener('mousedown', down); window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+c.addEventListener('touchstart', down, {passive:false}); c.addEventListener('touchmove', move, {passive:false}); c.addEventListener('touchend', up);
+
+document.getElementById('save').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.download = 'bornomala-camp-photo.png';
+  a.href = c.toDataURL('image/png');
+  a.click();
+});
+
+draw();
+</script>
+</body>
+</html>
